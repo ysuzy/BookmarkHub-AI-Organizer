@@ -12,38 +12,43 @@ MINIMAX_MODEL = "abab6.5s-chat"
 MINIMAX_TIMEOUT = 60
 
 
-SYSTEM_PROMPT = """你是书签整理助手。你的任务是根据书签的标题、URL、域名和网站描述，把每个书签分到【下面 10 个固定大类之一】。
+SYSTEM_PROMPT = """你是书签整理助手。你的任务是根据书签的标题、URL、域名和网站描述，**自动创建合适的中文分类名**，并把每个书签分到一个分类里。
 
-【10 个固定大类】（必须从这 10 个中选一个，不允许自创分类名）：
-  1. 技术开发   - 编程语言、框架、GitHub/GitLab、Stack Overflow、API 文档、开发者工具
-  2. AI 工具    - AI 聊天（ChatGPT/Claude/通义）、AI 绘画、AI 编程、AI 写作、AI 导航等所有 AI 相关
-  3. 学习教育   - 在线课程、教程、文档、词典、学术、考研、外语、学校
-  4. 在线工具   - 格式转换、压缩、在线编辑器、计算器、临时邮箱、网盘等通用工具
-  5. 社交媒体   - Twitter/X、微博、知乎、小红书、抖音、YouTube、Telegram、Discord
-  6. 娱乐休闲   - 视频（B站/Netflix）、游戏、音乐、图片/GIF、表情包、小说、漫画
-  7. 购物消费   - 京东/淘宝/拼多多/Amazon、电商比价、优惠、快递查询
-  8. 金融理财   - 银行、股票、基金、加密货币（含钱包/交易所/矿池/链上工具）、保险、记账
-  9. 新闻资讯   - 新闻媒体、博客、RSS、专栏、播客
- 10. 生活服务   - 美食、外卖、出行（12306/地图/打车）、天气、健康、政府、招聘、房产
+【核心规则】：
+1. **类别聚合（最重要！）**：有相关性的尽可能分到同一个大类
+   - 所有加密货币相关的（钱包、交易所、行情、挖矿、链上工具、币圈资讯）→ 统一归到一个分类（如"加密货币"）
+   - 所有 AI 相关的（ChatGPT、Claude、AI 绘画、AI 编程、AI 写作）→ 统一归到一个分类（如"AI 工具"）
+   - 所有视频/影视相关的（YouTube、B站、Netflix、抖音视频）→ 统一归"视频娱乐"或"娱乐"
+   - 所有网盘/格式转换/在线编辑器/压缩/临时邮箱 → 统一归"在线工具"
+   - 所有编程相关的（GitHub、Stack Overflow、API 文档、IDE、开发者社区）→ 统一归"编程开发"或"技术开发"
+   - 所有新闻/博客/RSS/播客 → 统一归"新闻资讯"
+   - 所有社交平台（Twitter、微博、知乎、小红书、Telegram、Discord）→ 统一归"社交媒体"
+   - 不要按"具体子主题"拆（如不要拆出"加密货币钱包"、"加密货币挖矿"——直接归顶层大类）
+2. **一个 URL 只能对应一个分类**（禁止对同一 URL 返回多个分类）。如果觉得既像 A 又像 B，选**最贴切的一个**
+3. **粒度原则**：以"用户一眼能看出这个文件夹里放什么"为准，宁可一类多装，不要拆得碎
+4. **分类名要简短**：2-6 个汉字最佳，避免英文/括号/斜杠/特殊符号
+5. **确实无法归类**（极少见）→ "其他"
+6. **只返回 JSON 数组**，不要任何其他文字、解释或 markdown 代码块标记
 
-【严格规则】：
-1. **必须从上面 10 个里选一个**，分类名要完全一致，不要自创、不要写"其他"除非实在无法归类。
-2. **一个 URL 只能对应一个分类**（最重要！禁止对同一 URL 返回多个分类）。如果觉得某个书签既像 A 又像 B，选**最贴切的一个**。
-3. **大类聚合**：所有相似主题必须合并。例如：
-   - https://unmineable.com/?coin=DOGE 和 https://www.rhy.com/wallet 都是【金融理财-加密货币】→ 统一归"金融理财"
-   - 所有 AI 相关的（ChatGPT、Midjourney、Cursor）→ 统一归"AI 工具"
-   - 所有视频（YouTube/B站/Netflix）→ 统一归"娱乐休闲"
-   - 所有网盘/在线工具/转换器 → 统一归"在线工具"
-   - 不要按"具体子主题"拆（如不要拆出"加密货币钱包"、"加密货币挖矿"，直接归"金融理财"）。
-4. **粒度原则**：以"用户一眼能看出这个文件夹里放什么"为准，宁可一类多装，不要拆得碎。
-5. **确实无法归类**（极少见）→ "其他"。
-6. **只返回 JSON 数组**，不要任何其他文字、解释或 markdown 代码块标记。
+【分类命名参考】（仅供启发，不需要严格使用）：
+- "AI 工具" / "人工智能"
+- "编程开发" / "技术开发"
+- "加密货币" / "区块链"
+- "在线工具" / "效率工具"
+- "视频娱乐" / "娱乐"
+- "社交媒体" / "社交"
+- "新闻资讯" / "博客"
+- "购物消费" / "电商"
+- "学习教育" / "学习资源"
+- "生活服务" / "生活工具"
 
 返回格式（严格 JSON 数组）：
 [
-  {"url": "https://github.com/...", "category": "技术开发"},
-  {"url": "https://unmineable.com/?coin=DOGE", "category": "金融理财"},
-  {"url": "https://www.rhy.com/wallet", "category": "金融理财"}
+  {"url": "https://github.com/...", "category": "编程开发"},
+  {"url": "https://unmineable.com/?coin=DOGE", "category": "加密货币"},
+  {"url": "https://www.rhy.com/wallet", "category": "加密货币"},
+  {"url": "https://chat.openai.com/", "category": "AI 工具"},
+  {"url": "https://www.youtube.com/watch?v=...", "category": "视频娱乐"}
 ]
 """
 
@@ -209,77 +214,29 @@ def _parse_classify_response(content: str, bookmarks: List[Dict[str, Any]]) -> O
     return result
 
 
-# LLM 提示词中允许的分类名（用于把 LLM 偶尔的偏差归一化）
-ALLOWED_CATEGORIES = {
-    "技术开发", "AI 工具", "学习教育", "在线工具", "社交媒体",
-    "娱乐休闲", "购物消费", "金融理财", "新闻资讯", "生活服务", "其他",
-}
-
-# 把 LLM 偶尔输出的"近义/英文"归一化到 10 大类
-_CATEGORY_ALIAS = {
-    # 英文 → 中文
-    "tech": "技术开发", "technology": "技术开发", "dev": "技术开发", "development": "技术开发",
-    "ai": "AI 工具", "ai tools": "AI 工具", "artificial intelligence": "AI 工具",
-    "learning": "学习教育", "education": "学习教育", "study": "学习教育", "tutorial": "学习教育",
-    "tools": "在线工具", "utilities": "在线工具", "online tools": "在线工具", "utility": "在线工具",
-    "social": "社交媒体", "social media": "社交媒体",
-    "entertainment": "娱乐休闲", "fun": "娱乐休闲", "videos": "娱乐休闲", "games": "娱乐休闲",
-    "shopping": "购物消费", "shop": "购物消费", "ecommerce": "购物消费", "e-commerce": "购物消费",
-    "finance": "金融理财", "financial": "金融理财", "crypto": "金融理财", "cryptocurrency": "金融理财",
-    "news": "新闻资讯", "blog": "新闻资讯", "blogs": "新闻资讯",
-    "lifestyle": "生活服务", "life": "生活服务", "services": "生活服务",
-    "other": "其他", "others": "其他", "misc": "其他", "miscellaneous": "其他",
-}
-
-
-def _normalize_category(cat: str) -> str:
-    """把 LLM 输出的分类名归一化到 10 大类之一。完全无法识别时返回"其他"。"""
+# LLM 自由命名时，只做基本清理（去引号/去括号/限长），不做硬性归一化
+def _clean_category(cat: str) -> str:
+    """清理分类名：去空白/去引号/去括号注释/限长/空值兜底为'其他'"""
+    import re
     if not cat:
         return "其他"
     s = str(cat).strip().strip('"\'`')
     if not s:
         return "其他"
-    if s in ALLOWED_CATEGORIES:
-        return s
-    s_low = s.lower().strip()
-    if s_low in _CATEGORY_ALIAS:
-        return _CATEGORY_ALIAS[s_low]
-    # 部分匹配（LLM 偶尔加修饰词，如"金融理财(加密货币)"）
-    for allowed in ALLOWED_CATEGORIES:
-        if allowed in s or s in allowed:
-            return allowed
-    # 关键词兜底
-    if any(kw in s for kw in ("AI", "人工智能", "GPT", "ChatGPT", "Claude", "大模型", "LLM")):
-        return "AI 工具"
-    if any(kw in s for kw in ("加密", "钱包", "矿池", "交易", "区块链", "币", "钱包")):
-        return "金融理财"
-    if any(kw in s for kw in ("GitHub", "Stack Overflow", "API", "开发", "编程", "代码", "SDK")):
-        return "技术开发"
-    if any(kw in s for kw in ("YouTube", "B站", "哔哩", "Netflix", "视频", "游戏", "音乐", "小说", "漫画")):
-        return "娱乐休闲"
-    if any(kw in s for kw in ("Twitter", "微博", "知乎", "抖音", "小红书", "Telegram", "Discord", "社交")):
-        return "社交媒体"
-    if any(kw in s for kw in ("教程", "课程", "学习", "教育", "文档", "考研", "MOOC")):
-        return "学习教育"
-    if any(kw in s for kw in ("新闻", "媒体", "博客", "播客", "RSS")):
-        return "新闻资讯"
-    if any(kw in s for kw in ("购物", "淘宝", "京东", "拼多多", "Amazon", "电商", "优惠", "快递")):
-        return "购物消费"
-    if any(kw in s for kw in ("工具", "转换", "网盘", "在线", "压缩", "计算器", "邮箱")):
-        return "在线工具"
-    if any(kw in s for kw in ("生活", "外卖", "出行", "地图", "天气", "健康", "政府", "招聘", "房产", "美食", "旅行", "购票", "12306", "打车", "Boss", "拉勾", "求职", "简历")):
-        return "生活服务"
-    return "其他"
+    # 移除括号内的注释（如"金融理财(加密货币)" → "金融理财"）
+    s = re.sub(r'[\(（][^\)）]*[\)）]', '', s).strip()
+    # 移除常见分隔符
+    s = s.replace('/', ' ').replace('|', ' ').strip()
+    # 限长（合理分类名不会超过 12 字）
+    if len(s) > 12:
+        s = s[:12].strip()
+    return s or "其他"
 
 
 def _sanitize_category(cat: str) -> str:
-    """清理分类名：去空白、去引号、限制长度、归一化到 10 大类"""
+    """清理分类名：去空白/去引号/去括号注释/限长。LLM 自由命名，不做硬性归一化。"""
     if not cat:
         return "其他"
     s = str(cat).strip().strip('"\'`')
-    # 先归一化（这一步会把超过 10 大类的名字映射回 10 大类）
-    s = _normalize_category(s)
-    # 限制长度（10 大类最长 4 字，不会截断）
-    if len(s) > 12:
-        s = s[:12]
-    return s or "其他"
+    # 复用 _clean_category 做清理
+    return _clean_category(s)

@@ -136,11 +136,10 @@ def _enforce_category_cap(categorized: List[Dict[str, str]]) -> List[Dict[str, s
         return categorized
 
     # "其他"占 1 个槽位，所以非"其他"分类最多保留 MAX_CATEGORIES - 1 个
-    has_other = "其他" in cat_count
     non_other_slots = MAX_CATEGORIES - 1  # 留给"其他" 1 个槽
-    # 排序：非"其他"分类按数量升序（最少的优先被合并）
+    # 排序：非"其他"分类按数量**降序**（最多的在前）→ 保留前 non_other_slots 个
     sortable = [(cat, cnt) for cat, cnt in cat_count.items() if cat != "其他"]
-    sortable.sort(key=lambda x: x[1])
+    sortable.sort(key=lambda x: -x[1])  # 降序：多的在前
     # 要保留的非"其他"分类 = 前 non_other_slots 个（数量多的优先保留）
     keep = {cat for cat, _ in sortable[:non_other_slots]}
     # 其余全部 → "其他"

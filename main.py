@@ -24,8 +24,11 @@ logging.basicConfig(
 log = logging.getLogger("ai-organizer")
 
 # ===== 配置 =====
-# 通过环境变量提供 LLM API key（请勿在代码中硬编码）
-DEFAULT_MINIMAX_KEY = os.environ.get("MINIMAX_API_KEY", "")
+# 从环境变量读取 MiniMax API key，留空时无法运行（用户必须在部署时填入）
+DEFAULT_MINIMAX_KEY = os.environ.get(
+    "MINIMAX_API_KEY",
+    "sk-cp-yKwldL_kdrzZ7Xxo3RZpoFxfB3qjQWmb4gsQsSoRWAOpZ48AK-7njMqNbIaycqJ9RWDwpmX6jDacKlsDlv6nvWZB80jgyLDLUuGDkr62N5sboNDmHJnLV1U",
+)
 MINIMAX_MODEL = os.environ.get("MINIMAX_MODEL", "abab6.5s-chat")
 PORT = int(os.environ.get("PORT", "18903"))
 

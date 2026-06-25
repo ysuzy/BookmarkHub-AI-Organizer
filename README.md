@@ -10,11 +10,24 @@
 
 - 读取用户 GitHub Gist 中的书签（用户在扩展里填的 Token / Gist ID / 文件名）
 - 递归遍历所有书签，抓取每个 URL 的页面内容（title / description）
-- 调用大语言模型自动分类（**10 大类硬上限**，超限自动合并到「其他」）
+- 调用大语言模型自动分类（**LLM 自由命名 + 大类聚合 + 分类上限 ≤10**，超限把最少的几个合并到「其他」）
 - 同名文件夹合并 / 同一 URL 去重
 - 在顶级新增第 5 个标准根 `AI分类`，将分类结果写入
 - 写回 GitHub Gist
 - 任务 ID + 轮询接口返回实时进度
+
+### 分类规则说明
+
+LLM 根据 URL/标题/域名**自动创建合适的中文分类名**（不再硬编码到固定 10 大类），同时遵循 6 条核心规则：
+
+1. **大类聚合（最重要）**：所有加密货币 → 同一个分类；所有 AI → 同一个分类；所有视频 → 同一个分类…
+2. **一个 URL 只对应一个分类**
+3. **粒度原则**：宁可一类多装，不要拆得碎
+4. **不要按子主题拆**（如不要拆出"加密货币钱包"、"加密货币挖矿"——直接归顶层大类）
+5. **分类名简短**（2-6 个汉字最佳，避免英文/括号/斜杠）
+6. **实在无法归类** → 「其他」
+
+分类总数上限 ≤10，超限时把数量最少的若干个分类合并到「其他」。
 
 ---
 
@@ -122,6 +135,26 @@ http://127.0.0.1:18903
 
 ## 🧪 本地测试
 
+### 单元测试（不需要网络/Gist）
+
+```bash
+# 测试 _clean_category 清理逻辑（27 个用例）
+python3 tests/test_clean_category.py
+
+# 测试 _enforce_category_cap 上限合并（3 个用例）
+python3 tests/test_cap_fix.py
+```
+
+### 集成测试（需要 LLM API key）
+
+```bash
+export MINIMAX_API_KEY="<your-api-key>"
+python3 tests/test_integration.py   # LLM 分类 + cap + 聚合验证
+python3 tests/test_llm_prompt_v2.py # 30 个真实 URL 的端到端 LLM 测试
+```
+
+### E2E 测试（需要 GitHub Token）
+
 `test_e2e.py` 跑完整端到端流程（创建测试 Gist → 调 API → 验证结果 → 清理 Gist）：
 
 ```bash
@@ -138,14 +171,19 @@ python3 test_e2e.py
 ```
 bookmarkhub-ai-organizer/
 ├── main.py              # FastAPI 入口
-├── organizer.py         # 核心编排逻辑（10 大类上限 / 写回 Gist）
-├── llm_classify.py      # LLM 分类（含归一化逻辑）
+├── organizer.py         # 核心编排逻辑（分类上限 ≤10 / 写回 Gist）
+├── llm_classify.py      # LLM 分类（自由命名 + 6 条规则 + 清理）
 ├── gist_io.py           # Gist 读写
 ├── page_fetcher.py      # 抓取页面 title/description
 ├── task_manager.py      # 任务状态管理（内存）
 ├── models.py            # Pydantic 数据模型
 ├── manage.sh            # 服务管理脚本
-├── test_e2e.py          # 端到端测试
+├── test_e2e.py          # 端到端测试（需要 GitHub Token）
+├── tests/               # 单元测试 + 集成测试
+│   ├── test_clean_category.py   # _clean_category 清理逻辑
+│   ├── test_cap_fix.py          # _enforce_category_cap 上限合并
+│   ├── test_integration.py      # LLM + cap 完整链路
+│   └── test_llm_prompt_v2.py    # 30 个真实 URL 端到端测试
 ├── requirements.txt     # Python 依赖
 └── README.md
 ```
